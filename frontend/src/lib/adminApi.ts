@@ -180,3 +180,22 @@ async function adminUploadFile(
   }
   return res.json()
 }
+
+export type StatsRange = 7 | 30 | 90
+
+export type StatsCount = { id: string; count: number }
+export type StatsDay = { date: string; views: number; contacts: number; downloads: number; productViews: number }
+export type StatsProduct = { id: string; label: string; summary: number; detail: number }
+export type StatsDownload = { id: string; label: string; count: number }
+export type StatsReport = {
+  days: StatsDay[]
+  pages: StatsCount[]
+  locales: StatsCount[]
+  contacts: StatsCount[]
+  products: StatsProduct[]
+  downloads: StatsDownload[]
+}
+
+export function adminGetStats(days: StatsRange) {
+  return request<StatsReport>(`/admin/stats?days=${days}`)
+}

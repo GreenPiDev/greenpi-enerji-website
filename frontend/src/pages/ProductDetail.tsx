@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import PageBackground from '../components/PageBackground'
 import Seo from '../components/Seo'
 import Model3DViewerModal from '../components/Model3DViewerModal'
+import { sendStat } from '../lib/stats'
 import { getCategories, getLocations, getProducts, trackProductDetailView } from '../lib/api'
 import type { Category, Location, Product } from '../lib/api'
 import { SITE_URL } from '../lib/seo'
@@ -221,6 +222,7 @@ function ProductDetail() {
                       <a
                         key={doc.label}
                         href={doc.href}
+                        onClick={() => sendStat({ type: 'download', id: product.id })}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-sky-600 bg-sky-950 px-2 py-2 text-xs font-medium text-white transition hover:border-emerald-400/50 sm:flex-none sm:justify-start sm:px-3"

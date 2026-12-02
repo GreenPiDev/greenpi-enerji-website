@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
+import { increment } from "../lib/stats.js";
 import { productInclude, serializeProduct } from "../lib/serialize.js";
 
 const STATIC_PAGES = ["", "/about", "/solutions", "/products", "/certificates", "/contact"];
@@ -76,6 +77,8 @@ export async function publicRoutes(app: FastifyInstance) {
         where: { id: req.params.id },
         data: { ozetGoruntulemeSayisi: { increment: 1 } },
       });
+      // Günlük istatistik için de sayılır; sayaç hatası isteği başarısız yapmaz.
+      await increment("product:summary:" + req.params.id).catch(() => undefined);
     } catch {
       return reply.code(404).send({ error: "Ürün bulunamadı" });
     }
@@ -88,6 +91,8 @@ export async function publicRoutes(app: FastifyInstance) {
         where: { id: req.params.id },
         data: { detayGoruntulemeSayisi: { increment: 1 } },
       });
+      // Günlük istatistik için de sayılır; sayaç hatası isteği başarısız yapmaz.
+      await increment("product:detail:" + req.params.id).catch(() => undefined);
     } catch {
       return reply.code(404).send({ error: "Ürün bulunamadı" });
     }

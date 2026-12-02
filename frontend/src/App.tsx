@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import StatsTracker from './components/StatsTracker'
 import Home from './pages/Home'
 import About from './pages/About'
 import Solutions from './pages/Solutions'
@@ -18,10 +19,12 @@ import AdminProductDetail from './pages/admin/ProductDetail'
 import AdminLocations from './pages/admin/AdminLocations'
 import AdminCategories from './pages/admin/AdminCategories'
 import AdminSettings from './pages/admin/AdminSettings'
+import AdminStats from './pages/admin/AdminStats'
 
 function App() {
   return (
     <BrowserRouter>
+      <StatsTracker />
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Navigate to="/home" replace />} />
@@ -45,6 +48,7 @@ function App() {
           <Route path="products/:id/edit" element={<ProductForm />} />
           <Route path="locations" element={<AdminLocations />} />
           <Route path="categories" element={<AdminCategories />} />
+          <Route path="statistics" element={<AdminStats />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>
       </Routes>

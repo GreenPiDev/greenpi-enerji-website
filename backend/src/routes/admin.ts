@@ -77,7 +77,7 @@ const productInput = z.object({
   kategoriler: z.array(z.string()).default([]),
 });
 
-async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
+export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
   const token = req.cookies[COOKIE_NAME];
   if (!token || !verifyAdminToken(token)) {
     reply.code(401).send({ error: "Yetkisiz" });

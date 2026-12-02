@@ -4,6 +4,7 @@ import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import { publicRoutes } from "./routes/public.js";
 import { adminRoutes } from "./routes/admin.js";
+import { statsRoutes } from "./routes/stats.js";
 
 const app = Fastify({ logger: true });
 
@@ -18,6 +19,7 @@ await app.register(multipart, {
 
 await app.register(publicRoutes);
 await app.register(adminRoutes);
+await app.register(statsRoutes);
 
 app.get("/health", async () => ({ ok: true }));
 

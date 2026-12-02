@@ -100,3 +100,13 @@ model ProductCategory {
   @@id([productId, categoryId])
   @@map("product_categories")
 }
+
+// Anonim site istatistikleri: gün başına bir sayaç satırı (kişisel veri, IP veya çerez tutulmaz).
+model StatsCounter {
+  day   String @db.VarChar(10)
+  field String @db.VarChar(160)
+  count Int    @default(0)
+
+  @@id([day, field])
+  @@map("stats_counters")
+}

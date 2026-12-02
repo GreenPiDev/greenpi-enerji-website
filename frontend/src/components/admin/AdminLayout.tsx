@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/admin/products', end: true, label: 'Ürünler' },
   { to: '/admin/locations', end: false, label: 'Lokasyonlar' },
   { to: '/admin/categories', end: false, label: 'Kategoriler' },
+  { to: '/admin/statistics', end: false, label: 'İstatistikler' },
   { to: '/admin/settings', end: false, label: 'Ayarlar' },
 ]
 
