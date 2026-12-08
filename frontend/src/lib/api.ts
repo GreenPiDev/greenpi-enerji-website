@@ -52,8 +52,26 @@ export type Product = {
   ozetGoruntulemeSayisi: number;
   detayGoruntulemeSayisi: number;
   lokasyonlar: string[];
+  /** Lokasyon id -> o lokasyondaki gösterim sırası (küçük olan önce). Admin paneldeki "Ürün Sıralaması" ekranından yönetilir. */
+  lokasyonSiralari: Record<string, number>;
   kategoriler: string[];
 };
+
+/**
+ * Ürünleri, admin panelde verilen lokasyon için belirlenen sıraya göre dizer.
+ * O lokasyona bağlı olmayan ürünler (başka bir filtreden gelenler) sona, kendi aralarındaki sırayı koruyarak eklenir.
+ */
+export function sortByLocationOrder(products: Product[], locationId: string): Product[] {
+  return products
+    .map((product, index) => ({ product, index, rank: product.lokasyonSiralari?.[locationId] }))
+    .sort((a, b) => {
+      if (a.rank == null && b.rank == null) return a.index - b.index;
+      if (a.rank == null) return 1;
+      if (b.rank == null) return -1;
+      return a.rank - b.rank || a.index - b.index;
+    })
+    .map((x) => x.product);
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {

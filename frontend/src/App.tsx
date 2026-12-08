@@ -18,6 +18,7 @@ import ProductForm from './pages/admin/ProductForm'
 import AdminProductDetail from './pages/admin/ProductDetail'
 import AdminLocations from './pages/admin/AdminLocations'
 import AdminCategories from './pages/admin/AdminCategories'
+import AdminProductOrder from './pages/admin/AdminProductOrder'
 import AdminSettings from './pages/admin/AdminSettings'
 import AdminStats from './pages/admin/AdminStats'
 
@@ -48,6 +49,7 @@ function App() {
           <Route path="products/:id/edit" element={<ProductForm />} />
           <Route path="locations" element={<AdminLocations />} />
           <Route path="categories" element={<AdminCategories />} />
+          <Route path="product-order" element={<AdminProductOrder />} />
           <Route path="statistics" element={<AdminStats />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>

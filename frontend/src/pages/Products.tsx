@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import PageBackground from '../components/PageBackground'
 import Seo from '../components/Seo'
-import { getCategories, getLocations, getProducts } from '../lib/api'
+import { getCategories, getLocations, getProducts, sortByLocationOrder } from '../lib/api'
 import type { Category, Location, Product } from '../lib/api'
 
 function localize(byLang: Record<string, string | null>, lang: string, fallback: string): string {
@@ -217,7 +217,11 @@ function Products() {
     [categories, products, facetFilters, lang, selectedCategories],
   )
 
-  const filteredProducts = useMemo(() => products.filter((p) => matchesProduct(p, filters)), [products, filters])
+  const filteredProducts = useMemo(() => {
+    const filtered = products.filter((p) => matchesProduct(p, filters))
+    // Tek bir lokasyon seçiliyse, admin panelde o lokasyon için belirlenen ürün sırası uygulanır.
+    return selectedLocations.length === 1 ? sortByLocationOrder(filtered, selectedLocations[0]) : filtered
+  }, [products, filters, selectedLocations])
 
   function toggle(list: string[], setList: (v: string[]) => void, value: string) {
     setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value])

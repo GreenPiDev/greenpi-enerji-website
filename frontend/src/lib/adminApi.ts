@@ -119,6 +119,26 @@ export function adminDeleteLocation(id: string) {
   return request<{ ok: true }>(`/admin/locations/${id}`, { method: 'DELETE' })
 }
 
+export type LocationProductOrderItem = {
+  id: string
+  marka: string
+  urunTr: string
+  gorselUrl: string | null
+  yayinda: boolean
+  sira: number
+}
+
+export function adminGetLocationProductOrder(locationId: string) {
+  return request<LocationProductOrderItem[]>(`/admin/locations/${locationId}/product-order`)
+}
+
+export function adminSaveLocationProductOrder(locationId: string, productIds: string[]) {
+  return request<{ ok: true }>(`/admin/locations/${locationId}/product-order`, {
+    method: 'PUT',
+    body: JSON.stringify({ productIds }),
+  })
+}
+
 export type CategoryInput = {
   adTr: string
   adEn?: string | null

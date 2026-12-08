@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { Location, Product } from '../lib/api'
-import { trackProductSummaryView } from '../lib/api'
+import { sortByLocationOrder, trackProductSummaryView } from '../lib/api'
 import MultiSelectDropdown from './MultiSelectDropdown'
 import Model3DViewerModal from './Model3DViewerModal'
 
@@ -83,7 +83,7 @@ function LocationFilterDrawer({ open, location, locations, products, onClose }: 
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('tr')
-    return products.filter((p) => {
+    const filtered = products.filter((p) => {
       if (selectedLocations.length > 0 && !p.lokasyonlar.some((id) => selectedLocations.includes(id))) return false
       if (selectedBrands.length > 0 && !selectedBrands.includes(p.marka)) return false
       if (query) {
@@ -92,7 +92,9 @@ function LocationFilterDrawer({ open, location, locations, products, onClose }: 
       }
       return true
     })
-  }, [products, selectedLocations, selectedBrands, search])
+    // Tıklanan mekan filtrede seçiliyse, admin panelde o mekan için belirlenen ürün sırası uygulanır.
+    return location && selectedLocations.includes(location.id) ? sortByLocationOrder(filtered, location.id) : filtered
+  }, [products, selectedLocations, selectedBrands, search, location])
 
   const description = location ? locationDescription(location, lang) : null
 

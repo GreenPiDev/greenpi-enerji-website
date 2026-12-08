@@ -28,6 +28,8 @@ export function serializeProduct(p: ProductWithRelations) {
     ozetGoruntulemeSayisi: p.ozetGoruntulemeSayisi,
     detayGoruntulemeSayisi: p.detayGoruntulemeSayisi,
     lokasyonlar: p.lokasyonlar.map((l) => l.locationId),
+    // Lokasyon id -> o lokasyondaki gösterim sırası (küçük olan önce).
+    lokasyonSiralari: Object.fromEntries(p.lokasyonlar.map((l) => [l.locationId, l.sira])),
     kategoriler: p.kategoriler.map((k) => k.categoryId),
   };
 }

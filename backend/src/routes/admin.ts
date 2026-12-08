@@ -77,6 +77,25 @@ const productInput = z.object({
   kategoriler: z.array(z.string()).default([]),
 });
 
+// Ürün-lokasyon bağlantılarını sıra bilgisiyle hazırlar: daha önce bağlı olan lokasyonlarda
+// mevcut sıra korunur, yeni eklenen lokasyonlarda ürün listenin sonuna eklenir.
+async function buildLocationLinks(locationIds: string[], existing: Map<string, number> = new Map()) {
+  const uniqueIds = Array.from(new Set(locationIds));
+  const newIds = uniqueIds.filter((id) => !existing.has(id));
+  const maxRows = newIds.length
+    ? await prisma.productLocation.groupBy({
+        by: ["locationId"],
+        where: { locationId: { in: newIds } },
+        _max: { sira: true },
+      })
+    : [];
+  const maxByLocation = new Map(maxRows.map((r) => [r.locationId, r._max.sira ?? 0]));
+  return uniqueIds.map((locationId) => ({
+    locationId,
+    sira: existing.get(locationId) ?? (maxByLocation.get(locationId) ?? 0) + 1,
+  }));
+}
+
 export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
   const token = req.cookies[COOKIE_NAME];
   if (!token || !verifyAdminToken(token)) {
@@ -165,6 +184,8 @@ export async function adminRoutes(app: FastifyInstance) {
       id = `${baseId}-${n}`;
     }
 
+    const locationLinks = await buildLocationLinks(data.lokasyonlar);
+
     const created = await prisma.product.create({
       data: {
         id,
@@ -185,7 +206,7 @@ export async function adminRoutes(app: FastifyInstance) {
         aciklamaAr: data.aciklamaAr ?? null,
         aciklamaAz: data.aciklamaAz ?? null,
         yayinda: data.yayinda ?? true,
-        lokasyonlar: { createMany: { data: data.lokasyonlar.map((locationId) => ({ locationId })) } },
+        lokasyonlar: { createMany: { data: locationLinks } },
         kategoriler: { createMany: { data: data.kategoriler.map((categoryId) => ({ categoryId })) } },
       },
       include: productInclude,
@@ -205,6 +226,12 @@ export async function adminRoutes(app: FastifyInstance) {
 
       const exists = await prisma.product.findUnique({ where: { id } });
       if (!exists) return reply.code(404).send({ error: "Urun bulunamadi" });
+
+      const currentLinks = await prisma.productLocation.findMany({ where: { productId: id } });
+      const locationLinks = await buildLocationLinks(
+        data.lokasyonlar,
+        new Map(currentLinks.map((l) => [l.locationId, l.sira])),
+      );
 
       await prisma.$transaction([
         prisma.productLocation.deleteMany({ where: { productId: id } }),
@@ -229,7 +256,7 @@ export async function adminRoutes(app: FastifyInstance) {
             aciklamaAr: data.aciklamaAr ?? null,
             aciklamaAz: data.aciklamaAz ?? null,
             yayinda: data.yayinda ?? true,
-            lokasyonlar: { createMany: { data: data.lokasyonlar.map((locationId) => ({ locationId })) } },
+            lokasyonlar: { createMany: { data: locationLinks } },
             kategoriler: { createMany: { data: data.kategoriler.map((categoryId) => ({ categoryId })) } },
           },
         }),
@@ -333,6 +360,63 @@ export async function adminRoutes(app: FastifyInstance) {
       const exists = await prisma.location.findUnique({ where: { id } });
       if (!exists) return reply.code(404).send({ error: "Lokasyon bulunamadi" });
       await prisma.location.delete({ where: { id } });
+      return { ok: true };
+    }
+  );
+
+  // Bir lokasyondaki ürünlerin gösterim sırası (sitede mekana tıklanınca açılan liste).
+  app.get<{ Params: { id: string } }>(
+    "/admin/locations/:id/product-order",
+    { preHandler: requireAdmin },
+    async (req, reply) => {
+      const { id } = req.params;
+      const exists = await prisma.location.findUnique({ where: { id } });
+      if (!exists) return reply.code(404).send({ error: "Lokasyon bulunamadi" });
+
+      const links = await prisma.productLocation.findMany({
+        where: { locationId: id },
+        include: {
+          product: { select: { id: true, marka: true, urunTr: true, gorselUrl: true, yayinda: true } },
+        },
+        orderBy: [{ sira: "asc" }, { product: { marka: "asc" } }, { product: { urunTr: "asc" } }],
+      });
+      return links.map((l) => ({ ...l.product, sira: l.sira }));
+    }
+  );
+
+  app.put<{ Params: { id: string } }>(
+    "/admin/locations/:id/product-order",
+    { preHandler: requireAdmin },
+    async (req, reply) => {
+      const parsed = z.object({ productIds: z.array(z.string()) }).safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+      const { productIds } = parsed.data;
+      const { id } = req.params;
+
+      const links = await prisma.productLocation.findMany({
+        where: { locationId: id },
+        select: { productId: true },
+      });
+      const linked = new Set(links.map((l) => l.productId));
+      const unique = new Set(productIds);
+      if (
+        unique.size !== productIds.length ||
+        unique.size !== linked.size ||
+        productIds.some((pid) => !linked.has(pid))
+      ) {
+        return reply
+          .code(409)
+          .send({ error: "Ürün listesi güncel değil, sayfayı yenileyip tekrar deneyin" });
+      }
+
+      await prisma.$transaction(
+        productIds.map((productId, index) =>
+          prisma.productLocation.update({
+            where: { productId_locationId: { productId, locationId: id } },
+            data: { sira: index + 1 },
+          })
+        )
+      );
       return { ok: true };
     }
   );

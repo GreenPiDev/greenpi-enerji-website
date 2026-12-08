@@ -67,7 +67,14 @@ export async function publicRoutes(app: FastifyInstance) {
         orderBy: [{ marka: "asc" }, { urunTr: "asc" }],
       });
 
-      return products.map(serializeProduct);
+      const serialized = products.map(serializeProduct);
+      // Lokasyon filtresi varsa, admin panelde o lokasyon için belirlenen sıra uygulanır.
+      if (lokasyon) {
+        serialized.sort(
+          (a, b) => (a.lokasyonSiralari[lokasyon] ?? 0) - (b.lokasyonSiralari[lokasyon] ?? 0)
+        );
+      }
+      return serialized;
     }
   );
 
