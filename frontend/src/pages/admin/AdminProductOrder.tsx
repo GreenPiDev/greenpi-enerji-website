@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   adminGetLocationProductOrder,
   adminGetLocations,
@@ -18,6 +18,64 @@ function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next
 }
 
+// Satır başındaki sıra numarası: yazılan sıraya taşır (Enter/odak kaybı uygular, Esc iptal eder).
+function PositionInput({
+  position,
+  max,
+  onCommit,
+  onFocusChange,
+}: {
+  position: number
+  max: number
+  onCommit: (position: number) => void
+  onFocusChange: (focused: boolean) => void
+}) {
+  const [draft, setDraft] = useState(String(position))
+
+  useEffect(() => setDraft(String(position)), [position])
+
+  function commit() {
+    const n = parseInt(draft, 10)
+    if (Number.isNaN(n) || n === position) {
+      setDraft(String(position))
+      return
+    }
+    onCommit(Math.min(Math.max(n, 1), max))
+  }
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={draft}
+      aria-label="Sıra numarası"
+      onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+      onFocus={(e) => {
+        onFocusChange(true)
+        e.target.select()
+      }}
+      onBlur={() => {
+        onFocusChange(false)
+        commit()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          e.currentTarget.blur()
+        } else if (e.key === 'Escape') {
+          setDraft(String(position))
+          e.currentTarget.blur()
+        }
+      }}
+      className="w-11 shrink-0 rounded-md border border-white/10 bg-white/5 px-1 py-1 text-right text-sm tabular-nums text-white/70 outline-none transition hover:border-white/25 focus:border-emerald-300/60 focus:text-white"
+    />
+  )
+}
+
+function normalize(text: string) {
+  return text.toLocaleLowerCase('tr')
+}
+
 // Sitede bir mekana (lokasyona) tıklanınca açılan ürün listesinin sırasını belirleme ekranı.
 function AdminProductOrder() {
   const [locations, setLocations] = useState<Location[] | null>(null)
@@ -29,6 +87,11 @@ function AdminProductOrder() {
   const [savedMessage, setSavedMessage] = useState(false)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [overIndex, setOverIndex] = useState<number | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [matchCursor, setMatchCursor] = useState(0)
+  const rowRefs = useRef(new Map<string, HTMLLIElement>())
 
   useEffect(() => {
     adminGetLocations()
@@ -44,6 +107,8 @@ function AdminProductOrder() {
     setItems(null)
     setError(null)
     setSavedMessage(false)
+    setSearch('')
+    setHighlightId(null)
     adminGetLocationProductOrder(locationId)
       .then((list) => {
         setItems(list)
@@ -51,6 +116,25 @@ function AdminProductOrder() {
       })
       .catch((e) => setError(e.message))
   }, [locationId])
+
+  const query = normalize(search.trim())
+  const matchIds =
+    query && items
+      ? items.filter((p) => normalize(`${p.urunTr} ${p.marka}`).includes(query)).map((p) => p.id)
+      : []
+  const activeMatchId = matchIds.length > 0 ? matchIds[matchCursor % matchIds.length] : null
+
+  // Taşınan ya da aramada bulunan satırı görünür alana kaydır.
+  const focusId = highlightId ?? activeMatchId
+  useEffect(() => {
+    if (focusId) rowRefs.current.get(focusId)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [focusId, matchCursor])
+
+  useEffect(() => {
+    if (!highlightId) return
+    const timer = window.setTimeout(() => setHighlightId(null), 1500)
+    return () => window.clearTimeout(timer)
+  }, [highlightId])
 
   const isDirty = items !== null && items.map((p) => p.id).join('|') !== savedIds.join('|')
 
@@ -70,6 +154,13 @@ function AdminProductOrder() {
     if (!items || to < 0 || to >= items.length || from === to) return
     setItems(moveItem(items, from, to))
     setSavedMessage(false)
+  }
+
+  function moveToPosition(from: number, position: number) {
+    if (!items) return
+    const id = items[from].id
+    move(from, position - 1)
+    setHighlightId(id)
   }
 
   function handleReset() {
@@ -107,7 +198,7 @@ function AdminProductOrder() {
           <h2 className="text-lg font-semibold">Ürün Sıralaması</h2>
           <p className="mt-1 text-sm text-white/50">
             Sitede mekana tıklanınca açılan listede ürünler burada belirlenen sırayla gösterilir. Satırları
-            sürükleyerek veya oklarla taşıyıp kaydedin.
+            sürükleyerek, oklarla veya satır başındaki sıra numarasını değiştirerek taşıyıp kaydedin.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -146,6 +237,32 @@ function AdminProductOrder() {
         </select>
       </label>
 
+      {items && items.length > 0 && (
+        <div className="mb-4 flex max-w-sm items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setMatchCursor(0)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && matchIds.length > 0) {
+                e.preventDefault()
+                setMatchCursor((c) => (c + (e.shiftKey ? matchIds.length - 1 : 1)) % matchIds.length)
+              }
+            }}
+            placeholder="Ürün veya marka ara..."
+            className="w-full rounded-lg border border-white/20 bg-[#0a1638] px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-white/40"
+          />
+          {query && (
+            <span className="shrink-0 text-xs tabular-nums text-white/50">
+              {matchIds.length > 0 ? `${(matchCursor % matchIds.length) + 1}/${matchIds.length}` : 'Sonuç yok'}
+            </span>
+          )}
+        </div>
+      )}
+
       {error && <p className="mb-4 text-sm text-red-300">{error}</p>}
       {savedMessage && !isDirty && <p className="mb-4 text-sm text-emerald-300">Sıralama kaydedildi.</p>}
       {isDirty && <p className="mb-4 text-sm text-amber-300">Kaydedilmemiş değişiklikler var.</p>}
@@ -166,7 +283,11 @@ function AdminProductOrder() {
             {items.map((p, index) => (
               <li
                 key={p.id}
-                draggable
+                ref={(el) => {
+                  if (el) rowRefs.current.set(p.id, el)
+                  else rowRefs.current.delete(p.id)
+                }}
+                draggable={editingId !== p.id}
                 onDragStart={(e) => {
                   setDragIndex(index)
                   e.dataTransfer.effectAllowed = 'move'
@@ -185,6 +306,14 @@ function AdminProductOrder() {
                   setOverIndex(null)
                 }}
                 className={`flex cursor-grab items-center gap-3 px-4 py-2.5 transition active:cursor-grabbing ${
+                  highlightId === p.id
+                    ? 'bg-emerald-400/15'
+                    : activeMatchId === p.id
+                      ? 'bg-amber-300/15'
+                      : matchIds.includes(p.id)
+                        ? 'bg-amber-300/5'
+                        : ''
+                } ${
                   dragIndex === index ? 'opacity-40' : ''
                 } ${
                   overIndex === index && dragIndex !== null && dragIndex !== index
@@ -202,7 +331,12 @@ function AdminProductOrder() {
                   <circle cx="9" cy="18" r="1.5" />
                   <circle cx="15" cy="18" r="1.5" />
                 </svg>
-                <span className="w-7 shrink-0 text-right text-sm tabular-nums text-white/50">{index + 1}</span>
+                <PositionInput
+                  position={index + 1}
+                  max={items.length}
+                  onCommit={(position) => moveToPosition(index, position)}
+                  onFocusChange={(focused) => setEditingId((cur) => (focused ? p.id : cur === p.id ? null : cur))}
+                />
                 <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/5">
                   {p.gorselUrl && (
                     <img src={p.gorselUrl} alt="" draggable={false} className="h-full w-full object-contain" />
